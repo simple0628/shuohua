@@ -26,7 +26,6 @@ mac:
     NSMicrophoneUsageDescription: Shuohua 需要麦克风权限来进行实时语音识别。
     NSAppleEventsUsageDescription: Shuohua 需要辅助功能与系统事件权限以将转写文本自动输入到当前光标位置。
 win:
-  artifactName: Shuohua-${version}-win-${arch}-${target}.${ext}
   target:
     - target: nsis
       arch:
@@ -35,5 +34,8 @@ win:
       arch:
         - x64
 nsis:
+  artifactName: Shuohua-${version}-win-${arch}-setup.${ext}
   oneClick: false
   allowToChangeInstallationDirectory: true
+portable:
+  artifactName: Shuohua-${version}-win-${arch}-portable.${ext}
