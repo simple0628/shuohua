@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit",
     "dev": "npm run build && electron .",
     "start": "electron .",
-    "pack:mac": "npm run build && electron-builder --mac",
-    "pack:win": "npm run build && electron-builder --win"
+    "pack:mac": "npm run build && electron-builder --mac --publish never",
+    "pack:win": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
     "uiohook-napi": "^1.5.4",
