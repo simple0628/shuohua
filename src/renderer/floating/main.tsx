@@ -1,0 +1,10 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { FloatingApp } from './App';
+import './floating.css';
+
+createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <FloatingApp />
+  </React.StrictMode>,
+);

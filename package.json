@@ -1,0 +1,37 @@
+{
+  "name": "shuohua",
+  "productName": "Shuohua",
+  "version": "0.1.0",
+  "description": "说话 (Shuohua) — 跨平台极简中文 AI 语音输入工具（支持通义听悟 & 阿里云百炼）",
+  "main": "dist-electron/main/index.js",
+  "author": "Shuohua Contributors",
+  "license": "MIT",
+  "scripts": {
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:renderer": "vite build",
+    "build": "npm run build:renderer && npm run build:electron",
+    "typecheck": "tsc --noEmit",
+    "dev": "npm run build && electron .",
+    "start": "electron .",
+    "pack:mac": "npm run build && electron-builder --mac",
+    "pack:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.14",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2"
+  }
+}
