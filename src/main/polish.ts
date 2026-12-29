@@ -84,7 +84,7 @@ export async function polishTranscript(
     settings.polish.baseUrl.trim() ||
     'https://dashscope.aliyuncs.com/compatible-mode/v1'
   ).replace(/\/+$/, '');
-  const model = settings.polish.model.trim() || 'qwen-turbo';
+  const model = settings.polish.model.trim() || 'qwen-flash';
   const { system, user } = buildPolishMessages(trimmed, settings);
 
   const startedAt = Date.now();

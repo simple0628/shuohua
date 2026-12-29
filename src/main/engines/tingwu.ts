@@ -3,7 +3,7 @@ import WebSocket from 'ws';
 import type { TingwuConfig } from '../../shared/types';
 import { mergeSegments, type RealtimeSpeechEngine } from './types';
 
-const TINGWU_API_VERSION = '2023-09-39';
+const TINGWU_API_VERSION = '2023-09-30';
 const CHUNK_BYTES = 3200;
 const CONNECT_TIMEOUT_MS = 10000;
 const FINISH_TIMEOUT_MS = 10000;
@@ -193,7 +193,7 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
     this.currentIntermediate = '';
 
     const created = await callTingwuOpenApi<TingwuCreateTaskResponse>({
-      method: 'POST',
+      method: 'PUT',
       host: this.host,
       canonicalUri: '/openapi/tingwu/v2/tasks',
       query: { type: 'realtime' },

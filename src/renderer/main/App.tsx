@@ -279,6 +279,21 @@ export function MainApp(): React.JSX.Element {
                     }
                   />
                 </label>
+
+                <label className="field">
+                  <span>WebSocket 接入地址（默认北京公网，子业务空间/海外地域可按文档修改）</span>
+                  <input
+                    type="text"
+                    placeholder="wss://dashscope.aliyuncs.com/api-ws/v1/inference/"
+                    value={settings.bailian.endpoint}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        bailian: { ...settings.bailian, endpoint: e.target.value },
+                      })
+                    }
+                  />
+                </label>
               </div>
             ) : (
               <div className="form-grid">
@@ -415,7 +430,7 @@ export function MainApp(): React.JSX.Element {
                         polish: { ...settings.polish, model: e.target.value },
                       })
                     }
-                    placeholder="qwen-turbo / qwen-plus / deepseek-chat"
+                    placeholder="qwen-flash / qwen-plus / deepseek-chat"
                   />
                 </label>
 

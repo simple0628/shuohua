@@ -93,6 +93,13 @@ export class AppStorage {
       merged.bailian.apiKey = decryptSecret(merged.bailian.apiKey);
       merged.tingwu.accessKeySecret = decryptSecret(merged.tingwu.accessKeySecret);
       merged.polish.apiKey = decryptSecret(merged.polish.apiKey);
+      // Migrate deprecated default qwen-turbo on DashScope to qwen-flash
+      if (
+        merged.polish.model === 'qwen-turbo' &&
+        merged.polish.baseUrl.includes('dashscope.aliyuncs.com')
+      ) {
+        merged.polish.model = 'qwen-flash';
+      }
       return merged;
     } catch {
       return structuredClone(DEFAULT_SETTINGS);

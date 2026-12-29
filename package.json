@@ -1,7 +1,7 @@
 {
   "name": "shuohua",
   "productName": "Shuohua",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "说话 (Shuohua) — 跨平台极简中文 AI 语音输入工具（支持通义听悟 & 阿里云百炼）",
   "main": "dist-electron/main/index.js",
   "author": "Shuohua Contributors",

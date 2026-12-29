@@ -118,7 +118,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     style: 'light',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     apiKey: '',
-    model: 'qwen-turbo',
+    model: 'qwen-flash',
     customInstruction: '',
   },
   glossary: [],

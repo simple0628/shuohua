@@ -90,7 +90,7 @@ export class BailianRealtimeEngine implements RealtimeSpeechEngine {
 
       const ws = new WebSocket(endpoint, {
         headers: {
-          Authorization: `bearer ${apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         handshakeTimeout: CONNECT_TIMEOUT_MS,
       });
