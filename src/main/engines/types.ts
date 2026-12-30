@@ -1,10 +1,16 @@
+export interface SpeechEngineResult {
+  text: string;
+  /** Official billed audio duration in seconds returned by server when available */
+  billedSeconds?: number;
+}
+
 export interface RealtimeSpeechEngine {
   /** Open session and prepare to stream 16 kHz / 16-bit / mono PCM audio */
   start(onPartial: (text: string) => void): Promise<void>;
   /** Push a raw PCM16LE 16 kHz mono buffer */
   pushPcm(chunk: Buffer): void;
-  /** Signal end of speech and wait for the finalized transcript */
-  finish(): Promise<string>;
+  /** Signal end of speech and wait for the finalized transcript & usage */
+  finish(): Promise<SpeechEngineResult>;
   /** Immediately abort and release resources */
   cancel(): void;
 }

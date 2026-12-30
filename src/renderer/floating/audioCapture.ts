@@ -68,6 +68,10 @@ export class MicrophonePcmStreamer {
       }
 
       const audioCtx = new AudioContext();
+      window.shuohua.sendRendererLog('info', 'audio', '麦克风采集已启动', {
+        sampleRate: audioCtx.sampleRate,
+        trackLabel: stream.getAudioTracks()[0]?.label || 'unknown',
+      });
       const source = audioCtx.createMediaStreamSource(stream);
       const processor = audioCtx.createScriptProcessor(2048, 1, 1);
 

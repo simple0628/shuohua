@@ -2,6 +2,7 @@ import { clipboard, systemPreferences } from 'electron';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { InsertionConfig } from '../shared/types';
+import { logger } from './logger';
 
 const execFileAsync = promisify(execFile);
 
@@ -99,6 +100,7 @@ export async function insertTextAtCursor(
   clipboard.writeText(text);
 
   if (!config.autoPaste) {
+    logger.info('insert', 'autoPaste 关闭，仅复制到剪贴板', { textLen: text.length });
     return { inserted: false, copiedToClipboard: true, reason: '已复制到剪贴板' };
   }
 
@@ -106,6 +108,7 @@ export async function insertTextAtCursor(
     process.platform === 'darwin' &&
     !systemPreferences.isTrustedAccessibilityClient(false)
   ) {
+    logger.warn('insert', '缺少 macOS 辅助功能权限，无法自动粘贴，结果保留在剪贴板');
     return {
       inserted: false,
       copiedToClipboard: true,
@@ -116,18 +119,25 @@ export async function insertTextAtCursor(
   try {
     await delay(40);
     await triggerSystemPaste();
+    logger.info('insert', '系统粘贴指令已发送', {
+      platform: process.platform,
+      textLen: text.length,
+      restoreClipboard: config.restoreClipboard,
+    });
 
     if (config.restoreClipboard && snapshot) {
       setTimeout(() => {
         // Only restore if the user has not copied something else in the meantime
         if (clipboard.readText() === text) {
           restoreClipboard(snapshot);
+          logger.debug('insert', '已无痕还原原剪贴板内容');
         }
       }, 360);
     }
 
     return { inserted: true, copiedToClipboard: true };
   } catch (err) {
+    logger.error('insert', '自动粘贴执行失败', err);
     return {
       inserted: false,
       copiedToClipboard: true,

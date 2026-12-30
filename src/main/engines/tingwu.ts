@@ -1,7 +1,12 @@
 import crypto from 'node:crypto';
 import WebSocket from 'ws';
 import type { TingwuConfig } from '../../shared/types';
-import { mergeSegments, type RealtimeSpeechEngine } from './types';
+import { logger } from '../logger';
+import {
+  mergeSegments,
+  type RealtimeSpeechEngine,
+  type SpeechEngineResult,
+} from './types';
 
 const TINGWU_API_VERSION = '2023-09-30';
 const CHUNK_BYTES = 3200;
@@ -158,6 +163,9 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
   private currentIntermediate = '';
   private onPartial: ((text: string) => void) | null = null;
 
+  private startResolve: (() => void) | null = null;
+  private startReject: ((err: Error) => void) | null = null;
+  private connectTimer: NodeJS.Timeout | null = null;
   private finishResolve: ((text: string) => void) | null = null;
   private finishReject: ((err: Error) => void) | null = null;
   private finishTimer: NodeJS.Timeout | null = null;
@@ -192,6 +200,11 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
     this.finalSentences.clear();
     this.currentIntermediate = '';
 
+    logger.info('tingwu', '开始创建通义听悟实时任务', {
+      host: this.host,
+      sourceLanguage: this.config.sourceLanguage || 'cn',
+    });
+
     const created = await callTingwuOpenApi<TingwuCreateTaskResponse>({
       method: 'PUT',
       host: this.host,
@@ -223,10 +236,22 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
       );
     }
     this.taskId = taskId;
+    logger.info('tingwu', '通义听悟实时任务创建成功，准备连接推流 WS', { taskId });
+
+    if (this.ending || this.finished) {
+      logger.info('tingwu', '任务创建完成前会话已取消，立即停止远端任务', { taskId });
+      void this.stopRemoteTask();
+      return;
+    }
 
     await new Promise<void>((resolve, reject) => {
-      const connectTimer = setTimeout(() => {
-        reject(new Error('连接通义听悟实时推流 WebSocket 超时'));
+      this.startResolve = resolve;
+      this.startReject = reject;
+
+      this.clearConnectTimer();
+      this.connectTimer = setTimeout(() => {
+        this.connectTimer = null;
+        this.rejectStart(new Error('连接通义听悟实时推流 WebSocket 超时'));
         this.cancel();
       }, CONNECT_TIMEOUT_MS);
 
@@ -270,9 +295,13 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
         const name = msg.header?.name ?? '';
 
         if (name === 'TranscriptionStarted') {
-          clearTimeout(connectTimer);
+          this.clearConnectTimer();
           this.wsReady = true;
-          resolve();
+          logger.info('tingwu', '收到 TranscriptionStarted，开始推流', {
+            taskId: this.taskId,
+            bufferedChunks: this.pendingChunks.length,
+          });
+          this.resolveStart();
           if (this.pendingChunks.length > 0) {
             const merged = Buffer.concat(this.pendingChunks);
             this.pendingChunks = [];
@@ -306,33 +335,51 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
 
         if (name === 'TranscriptionCompleted') {
           this.finished = true;
-          this.resolveFinish(this.assembleTranscript());
+          const out = this.assembleTranscript();
+          logger.info('tingwu', '收到 TranscriptionCompleted', {
+            taskId: this.taskId,
+            textLen: out.length,
+          });
+          this.resolveFinish(out);
           return;
         }
 
         if (name === 'TaskFailed') {
-          clearTimeout(connectTimer);
+          this.clearConnectTimer();
+          logger.error('tingwu', '收到 TaskFailed', {
+            taskId: this.taskId,
+            status: msg.header?.status,
+            statusText: msg.header?.status_text,
+          });
           const err = new Error(
             `通义听悟实时转写失败: ${msg.header?.status_text ?? msg.header?.status ?? '未知错误'}`,
           );
           if (!this.wsReady) {
-            reject(err);
+            this.rejectStart(err);
           }
           this.resolveOrRejectFinish(err);
         }
       });
 
       ws.on('error', (err) => {
-        clearTimeout(connectTimer);
+        this.clearConnectTimer();
+        logger.error('tingwu', 'WebSocket 错误', err);
         const wrapped = new Error(`通义听悟推流错误: ${err.message}`);
-        if (!this.wsReady) reject(wrapped);
+        if (!this.wsReady) this.rejectStart(wrapped);
         this.resolveOrRejectFinish(wrapped);
       });
 
-      ws.on('close', () => {
-        clearTimeout(connectTimer);
+      ws.on('close', (code, reasonBuf) => {
+        this.clearConnectTimer();
+        logger.info('tingwu', 'WebSocket 已关闭', {
+          taskId: this.taskId,
+          code,
+          reason: reasonBuf?.toString('utf-8') || '',
+          wsReady: this.wsReady,
+          finished: this.finished,
+        });
         if (!this.wsReady) {
-          reject(new Error('通义听悟推流连接提前关闭'));
+          this.rejectStart(new Error('通义听悟推流连接提前关闭'));
         }
         if (!this.finished) {
           this.resolveFinish(this.assembleTranscript());
@@ -350,7 +397,7 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
     this.enqueueAndFlush(chunk);
   }
 
-  async finish(): Promise<string> {
+  async finish(): Promise<SpeechEngineResult> {
     this.ending = true;
     if (this.scratch.length > 0 && this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(this.scratch);
@@ -389,12 +436,14 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
 
     this.cleanupWs();
     void this.stopRemoteTask();
-    return transcript;
+    return { text: transcript };
   }
 
   cancel(): void {
     this.ending = true;
     this.finished = true;
+    this.resolveStart();
+    this.resolveFinish('');
     this.cleanupWs();
     void this.stopRemoteTask();
   }
@@ -416,7 +465,9 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
         accessKeyId: this.config.accessKeyId.trim(),
         accessKeySecret: this.config.accessKeySecret.trim(),
       });
-    } catch {
+      logger.info('tingwu', '已调用 StopTask 停止远端计费任务', { taskId });
+    } catch (err) {
+      logger.warn('tingwu', 'StopTask 调用失败（忽略）', err);
       // Best-effort cleanup so billing stops promptly
     }
   }
@@ -466,24 +517,50 @@ export class TingwuRealtimeEngine implements RealtimeSpeechEngine {
     this.finishReject = null;
   }
 
+  private resolveStart(): void {
+    this.startResolve?.();
+    this.startResolve = null;
+    this.startReject = null;
+  }
+
+  private rejectStart(err: Error): void {
+    this.startReject?.(err);
+    this.startResolve = null;
+    this.startReject = null;
+  }
+
+  private clearConnectTimer(): void {
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
+  }
+
   private cleanupWs(): void {
+    this.clearConnectTimer();
+    this.resolveStart();
     if (this.finishTimer) {
       clearTimeout(this.finishTimer);
       this.finishTimer = null;
     }
     if (this.ws) {
+      const ws = this.ws;
+      this.ws = null;
       try {
-        this.ws.removeAllListeners();
-        if (
-          this.ws.readyState === WebSocket.OPEN ||
-          this.ws.readyState === WebSocket.CONNECTING
-        ) {
-          this.ws.close();
+        ws.removeAllListeners();
+        // Keep a no-op error listener so closing a CONNECTING socket does not
+        // throw an uncaughtException when `ws` emits its async abortHandshake error.
+        ws.on('error', () => {
+          // ignore expected abort error during teardown
+        });
+        if (ws.readyState === WebSocket.CONNECTING) {
+          ws.terminate();
+        } else if (ws.readyState === WebSocket.OPEN) {
+          ws.close();
         }
       } catch {
         // ignore
       }
-      this.ws = null;
     }
   }
 }

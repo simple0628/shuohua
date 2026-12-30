@@ -4,7 +4,10 @@ export type PolishStyle = 'raw' | 'light' | 'prompt' | 'formal';
 
 export type TriggerMode = 'hold' | 'toggle';
 
+export type FloatingDisplayMode = 'minimal' | 'compact' | 'full';
+
 export type TriggerKey =
+  | 'ControlLeft'
   | 'AltRight'
   | 'MetaRight'
   | 'ControlRight'
@@ -48,6 +51,14 @@ export interface InsertionConfig {
   restoreClipboard: boolean;
 }
 
+export interface PricingConfig {
+  bailianFunAsrPerSec: number;
+  bailianParaformerPerSec: number;
+  tingwuPerSec: number;
+  polishInputPerMillion: number;
+  polishOutputPerMillion: number;
+}
+
 export interface AppSettings {
   provider: EngineProvider;
   bailian: BailianConfig;
@@ -56,6 +67,8 @@ export interface AppSettings {
   glossary: string[];
   hotkey: HotkeyConfig;
   insertion: InsertionConfig;
+  pricing: PricingConfig;
+  floatingMode: FloatingDisplayMode;
 }
 
 export interface HistoryItem {
@@ -63,11 +76,35 @@ export interface HistoryItem {
   createdAt: number;
   durationMs: number;
   provider: EngineProvider;
+  model?: string;
   style: PolishStyle;
   rawText: string;
   finalText: string;
   polishMs: number;
   inserted: boolean;
+  billedSeconds?: number;
+  billedSource?: 'server' | 'estimated';
+  promptTokens?: number;
+  completionTokens?: number;
+  asrCostCny?: number;
+  polishCostCny?: number;
+  totalCostCny?: number;
+}
+
+export interface UsageBucket {
+  count: number;
+  billedSeconds: number;
+  asrCostCny: number;
+  polishCostCny: number;
+  totalCostCny: number;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+export interface UsageSummary {
+  today: UsageBucket;
+  month: UsageBucket;
+  total: UsageBucket;
 }
 
 export type FloatingPhase =
@@ -87,6 +124,18 @@ export interface FloatingState {
   style: PolishStyle;
   provider: EngineProvider;
   durationMs: number;
+  displayMode: FloatingDisplayMode;
+}
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+export interface LogEntry {
+  id: number;
+  ts: number;
+  level: LogLevel;
+  scope: string;
+  message: string;
+  data?: string;
 }
 
 export interface RuntimeStatus {
@@ -96,6 +145,7 @@ export interface RuntimeStatus {
   hotkeyBackend: 'uiohook' | 'globalShortcut' | 'none';
   hotkeyError?: string;
   isRecording: boolean;
+  logFilePath: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -114,8 +164,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     sourceLanguage: 'cn',
   },
   polish: {
-    enabled: true,
-    style: 'light',
+    enabled: false,
+    style: 'raw',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     apiKey: '',
     model: 'qwen-flash',
@@ -123,12 +173,20 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   glossary: [],
   hotkey: {
-    mode: 'hold',
-    triggerKey: 'AltRight',
+    mode: 'toggle',
+    triggerKey: 'ControlLeft',
     fallbackShortcut: 'CommandOrControl+Shift+Space',
   },
   insertion: {
     autoPaste: true,
     restoreClipboard: true,
   },
+  pricing: {
+    bailianFunAsrPerSec: 0.00022,
+    bailianParaformerPerSec: 0.00024,
+    tingwuPerSec: 0.000167,
+    polishInputPerMillion: 0.8,
+    polishOutputPerMillion: 2.7,
+  },
+  floatingMode: 'compact',
 };
